@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16
+
+    container_name: billing-postgres
+
+    restart: always
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: billing
+
+    ports:
+      - '5432:5432'
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+
+    container_name: billing-redis
+
+    ports:
+      - '6379:6379'
+
+  backend:
+    build:
+      context: ./backend
+
+    container_name: billing-backend
+
+    restart: always
+
+    depends_on:
+      - postgres
+      - redis
+
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/billing?schema=public
+
+    ports:
+      - '3000:3000'
+
+    command: >
+      sh -c "
+      npx prisma migrate deploy &&
+      npm run start:prod
+      "
+
+volumes:
+  postgres_data:

@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+}
+
+model Customer {
+  id String @id @default(cuid())
+
+  name String
+
+  email String
+
+  createdAt DateTime @default(now())
+
+  apiKeys ApiKey[]
+
+  events UsageEvent[]
+
+  usageWindows UsageWindow[]
+
+  invoices Invoice[]
+
+  credits Credit[]
+}
+
+model ApiKey {
+  id String @id @default(cuid())
+
+  key String @unique
+
+  customerId String
+
+  createdAt DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  events UsageEvent[]
+
+  usageWindows UsageWindow[]
+}
+
+model UsageEvent {
+  id String @id @default(cuid())
+
+  requestId String @unique
+
+  customerId String
+
+  apiKeyId String
+
+  endpoint String
+
+  unitsConsumed Int
+
+  timestamp DateTime
+
+  aggregated Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  apiKey ApiKey @relation(fields: [apiKeyId], references: [id])
+
+  @@index([customerId, timestamp])
+}
+
+model UsageWindow {
+  id String @id @default(cuid())
+
+  customerId String
+  apiKeyId   String
+
+  windowStart DateTime
+  totalUnits  Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  apiKey   ApiKey   @relation(fields: [apiKeyId], references: [id])
+
+  @@unique([customerId, apiKeyId, windowStart])
+}
+
+model Invoice {
+  id String @id @default(cuid())
+
+  customerId String
+
+  periodStart DateTime
+  periodEnd   DateTime
+
+  subtotal Float
+  tax      Float @default(0)
+  total    Float
+
+  status InvoiceStatus @default(draft)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer  Customer          @relation(fields: [customerId], references: [id])
+  lineItems InvoiceLineItem[]
+
+  credits Credit[]
+
+  overrides InvoiceOverride[]
+}
+
+model InvoiceLineItem {
+  id String @id @default(cuid())
+
+  invoiceId String
+
+  description String
+
+  units     Int
+  unitPrice Float
+
+  amount Float
+
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+}
+
+model Credit {
+  id          String   @id @default(cuid())
+
+  customerId  String
+  invoiceId   String?
+
+  amount      Float
+  reason      String
+
+  createdAt   DateTime @default(now())
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id])
+}
+
+model InvoiceOverride {
+  id String @id @default(cuid())
+
+  invoiceId String
+
+  amount Float
+
+  reason String
+
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+}
